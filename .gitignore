@@ -1,0 +1,18 @@
+# Build output (builds run in GitHub Actions, not locally)
+build/
+dist/
+out/
+cmake-build-*/
+
+# Visual Studio / MSVC temporary files
+.vs/
+*.sln
+*.vcxproj*
+*.user
+*.suo
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

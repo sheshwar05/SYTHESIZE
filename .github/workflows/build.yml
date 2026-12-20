@@ -1,0 +1,60 @@
+name: Build SYTHESIZE VST3 (Windows)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows-vst3:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (x64)
+        shell: pwsh
+        run: |
+          cmake -B build -A x64
+
+      - name: Build SYTHESIZE VST3 (Release)
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --target SYTHESIZE_VST3 --parallel
+
+      - name: Verify and stage VST3 bundle
+        shell: pwsh
+        run: |
+          $bundlePath = "build/SYTHESIZE_artefacts/Release/VST3/SYTHESIZE.vst3"
+          $binaryPath = Join-Path $bundlePath "Contents/x86_64-win/SYTHESIZE.vst3"
+
+          if (-not (Test-Path $bundlePath -PathType Container)) {
+            Write-Error "Expected VST3 bundle directory not found at: $bundlePath"
+            exit 1
+          }
+
+          if (-not (Test-Path $binaryPath -PathType Leaf)) {
+            Write-Error "Expected VST3 binary not found at: $binaryPath"
+            exit 1
+          }
+
+          if (Test-Path "dist") {
+            Remove-Item -Recurse -Force "dist"
+          }
+
+          New-Item -ItemType Directory -Path "dist" | Out-Null
+          Copy-Item -Recurse -Path $bundlePath -Destination "dist/SYTHESIZE.vst3"
+
+          Write-Host "Verified and staged VST3 artifact:"
+          Get-ChildItem -Recurse "dist" | Format-Table FullName, Length -AutoSize
+
+      - name: Upload VST3 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SYTHESIZE-Windows-VST3
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
