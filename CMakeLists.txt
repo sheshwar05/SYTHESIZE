@@ -74,3 +74,46 @@ target_link_libraries(SYTHESIZE
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags
 )
+
+# Headless DSP test suite (no GUI / VST3 wrapper overhead).
+enable_testing()
+
+juce_add_console_app(SYTHESIZE_DspTests
+    PRODUCT_NAME "SYTHESIZE_DspTests"
+)
+
+target_sources(SYTHESIZE_DspTests
+    PRIVATE
+        Tests/DspTests.cpp
+        Source/DSP/SynthParams.h
+        Source/DSP/SynthVoice.h
+        Source/DSP/SynthVoice.cpp
+        Source/DSP/SynthEngine.h
+        Source/DSP/SynthEngine.cpp
+)
+
+target_include_directories(SYTHESIZE_DspTests
+    PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/Source"
+)
+
+if(MSVC)
+    target_compile_options(SYTHESIZE_DspTests PRIVATE /utf-8)
+endif()
+
+target_compile_definitions(SYTHESIZE_DspTests
+    PUBLIC
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+)
+
+target_link_libraries(SYTHESIZE_DspTests
+    PRIVATE
+        juce::juce_audio_basics
+        juce::juce_dsp
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+)
+
+add_test(NAME DspTests COMMAND SYTHESIZE_DspTests)

@@ -31,11 +31,13 @@ SythesizeAudioProcessorEditor::SythesizeAudioProcessorEditor (SythesizeAudioProc
     // 01 / Oscillator
     initSelector (osc1WaveBox, osc1WaveLbl, p::kOsc1Wave, "OSC 1");
     initSelector (osc2WaveBox, osc2WaveLbl, p::kOsc2Wave, "OSC 2");
+    initSelector (playModeBox, playModeLbl, p::kPlayMode, "MODE");
     initKnob (oscMixKnob,       p::kOscMix,       "MIX",     "");
     initKnob (osc2SemiKnob,     p::kOsc2Semi,     "OSC2 ST", " st", true);
     initKnob (unisonVoicesKnob, p::kUnisonVoices, "UNISON",  " v");
     initKnob (unisonDetuneKnob, p::kUnisonDetune, "DETUNE",  " ct");
     initKnob (stereoSpreadKnob, p::kStereoSpread, "SPREAD",  "");
+    initKnob (glideKnob,        p::kGlideTime,    "GLIDE",   " s");
     initKnob (subKnob,          p::kSubLevel,     "SUB",     "");
     initKnob (noiseKnob,        p::kNoiseLevel,   "NOISE",   "");
 
@@ -281,23 +283,25 @@ void SythesizeAudioProcessorEditor::resized()
     {
         auto body = oscPanelRect.withTrimmedTop (kBayHeaderH).reduced (10, 8);
         auto topStrip = body.removeFromTop (38);
-        const int selW = 112;
+        const int selW = 108;
         placeSelector (osc1WaveBox, osc1WaveLbl, topStrip.removeFromLeft (selW));
         topStrip.removeFromLeft (10);
         placeSelector (osc2WaveBox, osc2WaveLbl, topStrip.removeFromLeft (selW));
-        topStrip.removeFromLeft (16);
+        topStrip.removeFromLeft (12);
+        placeSelector (playModeBox, playModeLbl, topStrip.removeFromLeft (96));
 
-        // Put Mix, OSC2 ST, Unison, Detune, Spread cleanly beside/below.
+        // Upper row: 6 balanced knobs (MIX, OSC2 ST, UNISON, DETUNE, SPREAD, GLIDE)
         auto upperRow = body.removeFromTop (76);
         body.removeFromTop (4);
         auto lowerRow = body;
 
-        const int w5 = upperRow.getWidth() / 5;
-        placeKnob (oscMixKnob,       upperRow.removeFromLeft (w5));
-        placeKnob (osc2SemiKnob,     upperRow.removeFromLeft (w5));
-        placeKnob (unisonVoicesKnob, upperRow.removeFromLeft (w5));
-        placeKnob (unisonDetuneKnob, upperRow.removeFromLeft (w5));
-        placeKnob (stereoSpreadKnob, upperRow);
+        const int w6Upper = upperRow.getWidth() / 6;
+        placeKnob (oscMixKnob,       upperRow.removeFromLeft (w6Upper));
+        placeKnob (osc2SemiKnob,     upperRow.removeFromLeft (w6Upper));
+        placeKnob (unisonVoicesKnob, upperRow.removeFromLeft (w6Upper));
+        placeKnob (unisonDetuneKnob, upperRow.removeFromLeft (w6Upper));
+        placeKnob (stereoSpreadKnob, upperRow.removeFromLeft (w6Upper));
+        placeKnob (glideKnob,        upperRow);
 
         // Lower row: SUB, NOISE | divider | ATTACK, DECAY, SUSTAIN, RELEASE
         const int w6 = (lowerRow.getWidth() - 14) / 6;
@@ -401,8 +405,8 @@ void SythesizeAudioProcessorEditor::paint (juce::Graphics& g)
     // Subtle sub-label in 01 / Oscillator top-right.
     g.setColour (pal::kTextMuted);
     g.setFont (sythesize::ui::makeMonoFont (9.0f));
-    g.drawText ("POLYBLEP DUAL OSC // UP TO 4x UNISON // SUB + AIR NOISE",
-                oscPanelRect.withTrimmedTop (kBayHeaderH + 16).withHeight (16).withTrimmedLeft (258).withTrimmedRight (12),
+    g.drawText ("16V POLY // 4x UNISON // POLYBLEP",
+                oscPanelRect.withTrimmedTop (kBayHeaderH + 18).withHeight (16).withTrimmedLeft (352).withTrimmedRight (12),
                 juce::Justification::centredRight,
                 false);
 
@@ -473,7 +477,7 @@ void SythesizeAudioProcessorEditor::drawHeader (juce::Graphics& g, juce::Rectang
 
     g.setColour (pal::kTextMuted);
     g.setFont (sythesize::ui::makeMonoFont (10.0f));
-    g.drawText ("SHESHWAR  //  REV 0.2  //  8-VOICE ANALOG-MODELED VST3",
+    g.drawText ("SHESHWAR  //  REV 0.3  //  16-VOICE ANALOG-MODELED VST3",
                 titleBlock,
                 juce::Justification::bottomLeft,
                 false);

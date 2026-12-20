@@ -9,6 +9,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     layout.reserve (32);
 
     const juce::StringArray waveChoices   { "SINE", "SAW", "SQUARE", "TRI" };
+    const juce::StringArray playModes     { "POLY", "MONO", "LEGATO" };
     const juce::StringArray lfoTargets    { "CUTOFF", "PITCH", "BOTH" };
     const juce::StringArray lfoWaves      { "SINE", "TRI", "DRIFT" };
 
@@ -36,6 +37,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     layout.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { kNoiseLevel, 1 }, "Noise Level",
         juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.04f));
+    layout.push_back (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { kPlayMode, 1 }, "Play Mode", playModes, 0));
+    layout.push_back (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { kGlideTime, 1 }, "Glide",
+        juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f, 0.45f), 0.0f));
 
     // Amp ADSR
     layout.push_back (std::make_unique<juce::AudioParameterFloat> (

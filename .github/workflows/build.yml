@@ -25,6 +25,12 @@ jobs:
         run: |
           cmake --build build --config Release --target SYTHESIZE_VST3 --parallel
 
+      - name: Build and run headless DSP tests (Release)
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --target SYTHESIZE_DspTests --parallel
+          ctest --test-dir build -C Release --output-on-failure
+
       - name: Verify and stage VST3 bundle
         shell: pwsh
         run: |

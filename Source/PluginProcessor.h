@@ -73,6 +73,8 @@ private:
         std::atomic<float>* stereoSpread    = nullptr;
         std::atomic<float>* subLevel        = nullptr;
         std::atomic<float>* noiseLevel      = nullptr;
+        std::atomic<float>* playMode        = nullptr;
+        std::atomic<float>* glideTime       = nullptr;
         std::atomic<float>* ampAttack       = nullptr;
         std::atomic<float>* ampDecay        = nullptr;
         std::atomic<float>* ampSustain      = nullptr;

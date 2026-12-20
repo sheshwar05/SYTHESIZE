@@ -11,6 +11,13 @@ enum class Waveform : int
     Triangle = 3
 };
 
+enum class PlayMode : int
+{
+    Poly   = 0,
+    Mono   = 1,
+    Legato = 2
+};
+
 enum class LfoTarget : int
 {
     Cutoff = 0,
@@ -41,6 +48,8 @@ struct SynthParams
     float stereoSpread = 0.45f;
     float subLevel     = 0.20f;
     float noiseLevel   = 0.04f;
+    int   playMode     = static_cast<int> (PlayMode::Poly);
+    float glideTime    = 0.0f;
 
     // Amp ADSR
     float ampAttack    = 0.015f;

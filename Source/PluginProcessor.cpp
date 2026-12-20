@@ -26,6 +26,8 @@ SythesizeAudioProcessor::SythesizeAudioProcessor()
     rawParams.stereoSpread    = apvts.getRawParameterValue (p::kStereoSpread);
     rawParams.subLevel        = apvts.getRawParameterValue (p::kSubLevel);
     rawParams.noiseLevel      = apvts.getRawParameterValue (p::kNoiseLevel);
+    rawParams.playMode        = apvts.getRawParameterValue (p::kPlayMode);
+    rawParams.glideTime       = apvts.getRawParameterValue (p::kGlideTime);
 
     rawParams.ampAttack       = apvts.getRawParameterValue (p::kAmpAttack);
     rawParams.ampDecay        = apvts.getRawParameterValue (p::kAmpDecay);
@@ -66,6 +68,8 @@ sythesize::dsp::SynthParams SythesizeAudioProcessor::snapshotParameters() const 
     s.stereoSpread    = loadOr (rawParams.stereoSpread, 0.45f);
     s.subLevel        = loadOr (rawParams.subLevel, 0.20f);
     s.noiseLevel      = loadOr (rawParams.noiseLevel, 0.04f);
+    s.playMode        = static_cast<int> (loadOr (rawParams.playMode, 0.0f));
+    s.glideTime       = loadOr (rawParams.glideTime, 0.0f);
 
     s.ampAttack       = loadOr (rawParams.ampAttack, 0.015f);
     s.ampDecay        = loadOr (rawParams.ampDecay, 0.28f);

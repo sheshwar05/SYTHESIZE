@@ -81,9 +81,9 @@ private:
     KnobControl masterKnob;
 
     // 01 / Oscillator
-    juce::ComboBox osc1WaveBox, osc2WaveBox;
-    juce::Label    osc1WaveLbl, osc2WaveLbl;
-    KnobControl    oscMixKnob, osc2SemiKnob, unisonVoicesKnob, unisonDetuneKnob, stereoSpreadKnob;
+    juce::ComboBox osc1WaveBox, osc2WaveBox, playModeBox;
+    juce::Label    osc1WaveLbl, osc2WaveLbl, playModeLbl;
+    KnobControl    oscMixKnob, osc2SemiKnob, unisonVoicesKnob, unisonDetuneKnob, stereoSpreadKnob, glideKnob;
     KnobControl    subKnob, noiseKnob;
     KnobControl    attackKnob, decayKnob, sustainKnob, releaseKnob;
 

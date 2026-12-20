@@ -15,6 +15,8 @@ inline constexpr auto kUnisonDetune = "unisonDetune";
 inline constexpr auto kStereoSpread = "stereoSpread";
 inline constexpr auto kSubLevel     = "subLevel";
 inline constexpr auto kNoiseLevel   = "noiseLevel";
+inline constexpr auto kPlayMode     = "playMode";
+inline constexpr auto kGlideTime    = "glideTime";
 
 inline constexpr auto kAmpAttack    = "ampAttack";
 inline constexpr auto kAmpDecay     = "ampDecay";
