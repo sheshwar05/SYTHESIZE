@@ -1,16 +1,9 @@
-# Prompt Interpretation Module (Reserved)
+# Legacy Prompt Boundary Note
 
-This directory marks the strict architectural boundary for future natural-language
-prompt-to-parameter interpretation.
+The active, decoupled prompt-to-patch interpreter lives at:
+- `Source/PromptInterpreter.h`
+- `Source/PromptInterpreter.cpp`
 
-Design rules when this module is introduced in a later milestone:
-
-1. **No audio-thread work**: Parsing, validation, and any model/API calls run strictly
-   off the audio thread (message thread or dedicated worker thread).
-2. **One-way typed output**: Prompt logic must emit plain, clamped parameter snapshots
-   (for example, via a lock-free queue or JUCE APVTS atomic parameter updates) that the
-   processor/DSP layer consumes safely.
-3. **Zero reverse coupling**: `Source/DSP/` must never include headers from
-   `Source/Prompt/` or depend on networking, JSON, or UI types.
-
-No source files are compiled from this directory in the current starter milestone.
+It maps natural-language sonic descriptions strictly onto abstract acoustic and
+technical dimensions (no artist shortcuts or preset tables), emits clamped parameter
+assignments on the message thread, and never touches audio-thread DSP objects directly.

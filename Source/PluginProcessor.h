@@ -8,20 +8,12 @@
 
 /**
  * Main VST3 audio processor for SYTHESIZE.
- * Bridges host MIDI/audio callbacks to the isolated DSP engine and provides
- * lightweight read-only metadata to the editor.
+ * Owns APVTS parameter state, caches lock-free raw parameter pointers for the
+ * real-time audio callback, and delegates prompt interpretation off the audio thread.
  */
 class SythesizeAudioProcessor final : public juce::AudioProcessor
 {
 public:
-    struct EnvelopeReadout
-    {
-        float attackSeconds  = 0.0f;
-        float decaySeconds   = 0.0f;
-        float sustainLevel   = 0.0f;
-        float releaseSeconds = 0.0f;
-    };
-
     SythesizeAudioProcessor();
     ~SythesizeAudioProcessor() override = default;
 
@@ -51,14 +43,60 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
-    // Read-only engine snapshots for the UI (lock-free, safe from message thread).
-    int             getVoiceCount() const noexcept;
-    double          getActiveSampleRate() const noexcept;
-    EnvelopeReadout getDefaultEnvelopeReadout() const noexcept;
+    juce::AudioProcessorValueTreeState& getAPVTS() noexcept { return apvts; }
+
+    /** Message-thread only: interprets abstract sonic prompt and updates APVTS parameters. */
+    juce::String applyPromptPatch (const juce::String& promptText);
+
+    // Read-only telemetry for the editor.
+    int          getVoiceCount() const noexcept;
+    double       getActiveSampleRate() const noexcept;
+    juce::String getLastPromptText() const { return lastPromptText; }
+    juce::String getLastPromptSummary() const { return lastPromptSummary; }
 
 private:
-    sythesize::dsp::SynthEngine synthEngine;
-    std::atomic<double>         activeSampleRateHz { 0.0 };
+    sythesize::dsp::SynthParams snapshotParameters() const noexcept;
+
+    juce::AudioProcessorValueTreeState apvts;
+    sythesize::dsp::SynthEngine        synthEngine;
+    std::atomic<double>                activeSampleRateHz { 0.0 };
+
+    // Cached raw APVTS atomic pointers (zero string lookups in processBlock).
+    struct RawParams
+    {
+        std::atomic<float>* osc1Wave        = nullptr;
+        std::atomic<float>* osc2Wave        = nullptr;
+        std::atomic<float>* oscMix          = nullptr;
+        std::atomic<float>* osc2Semi        = nullptr;
+        std::atomic<float>* unisonVoices    = nullptr;
+        std::atomic<float>* unisonDetune    = nullptr;
+        std::atomic<float>* stereoSpread    = nullptr;
+        std::atomic<float>* subLevel        = nullptr;
+        std::atomic<float>* noiseLevel      = nullptr;
+        std::atomic<float>* ampAttack       = nullptr;
+        std::atomic<float>* ampDecay        = nullptr;
+        std::atomic<float>* ampSustain      = nullptr;
+        std::atomic<float>* ampRelease      = nullptr;
+        std::atomic<float>* filterCutoff    = nullptr;
+        std::atomic<float>* filterRes       = nullptr;
+        std::atomic<float>* filterDrive     = nullptr;
+        std::atomic<float>* filterEnvAmt    = nullptr;
+        std::atomic<float>* lfoRate         = nullptr;
+        std::atomic<float>* lfoDepth        = nullptr;
+        std::atomic<float>* lfoTarget       = nullptr;
+        std::atomic<float>* lfoWave         = nullptr;
+        std::atomic<float>* fxDistort       = nullptr;
+        std::atomic<float>* fxChorus        = nullptr;
+        std::atomic<float>* fxDelayTime     = nullptr;
+        std::atomic<float>* fxDelayFeedback = nullptr;
+        std::atomic<float>* fxDelayMix      = nullptr;
+        std::atomic<float>* fxReverbSize    = nullptr;
+        std::atomic<float>* fxReverbMix     = nullptr;
+        std::atomic<float>* masterGain      = nullptr;
+    } rawParams;
+
+    juce::String lastPromptText;
+    juce::String lastPromptSummary { "READY // DESCRIBE TIMBRE, MOVEMENT, SPACE, OR TRANSIENTS" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SythesizeAudioProcessor)
 };

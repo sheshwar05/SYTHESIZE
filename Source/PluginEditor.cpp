@@ -1,59 +1,218 @@
 #include "PluginEditor.h"
+#include "Parameters.h"
 
 #include <cmath>
 #include <cstdint>
-#include <utility>
 
 namespace
 {
-constexpr int kEditorWidth  = 920;
-constexpr int kEditorHeight = 560;
+constexpr int kEditorWidth  = 1040;
+constexpr int kEditorHeight = 650;
 
-constexpr int kOuterPad     = 20;
-constexpr int kGutter       = 12;
-constexpr int kHeaderHeight = 72;
-constexpr int kFooterHeight = 32;
-constexpr int kBayHeaderH   = 28;
+constexpr int kOuterPad     = 18;
+constexpr int kGutter       = 10;
+constexpr int kHeaderHeight = 66;
+constexpr int kFooterHeight = 30;
+constexpr int kBayHeaderH   = 26;
 
-// Matte charcoal / anodized monochrome hardware palette.
-const juce::Colour kChassisBg      { 0xff121315 };
-const juce::Colour kHeaderBg       { 0xff16181b };
-const juce::Colour kPanelBg        { 0xff181a1d };
-const juce::Colour kPanelHeaderBg  { 0xff1c1f23 };
-const juce::Colour kRecessedBg     { 0xff101114 };
-
-const juce::Colour kBorderOuter    { 0xff2d3138 };
-const juce::Colour kBorderInner    { 0xff23272d };
-const juce::Colour kTopEdgeLight   { 0x0affffff };
-const juce::Colour kBottomEdgeDark { 0x66000000 };
-
-const juce::Colour kTextPrimary    { 0xffeceff3 };
-const juce::Colour kTextSecondary  { 0xffa0a6af };
-const juce::Colour kTextMuted      { 0xff666d77 };
-const juce::Colour kSignalStroke   { 0xffb8bfc9 };
-const juce::Colour kLedActive      { 0xffdce0e6 };
-
-juce::Font makeSansFont (float heightPx, int styleFlags = juce::Font::plain)
-{
-    return juce::Font (juce::FontOptions (juce::Font::getDefaultSansSerifFontName(),
-                                          heightPx,
-                                          styleFlags));
-}
-
-juce::Font makeMonoFont (float heightPx, int styleFlags = juce::Font::plain)
-{
-    return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(),
-                                          heightPx,
-                                          styleFlags));
-}
+namespace p = sythesize::params;
+namespace pal = sythesize::ui::palette;
 } // namespace
 
 SythesizeAudioProcessorEditor::SythesizeAudioProcessorEditor (SythesizeAudioProcessor& processor)
     : AudioProcessorEditor (&processor),
       audioProcessor (processor)
 {
+    setLookAndFeel (&lookAndFeel);
+
+    // Master
+    initKnob (masterKnob, p::kMasterGain, "MASTER", "");
+
+    // 01 / Oscillator
+    initSelector (osc1WaveBox, osc1WaveLbl, p::kOsc1Wave, "OSC 1");
+    initSelector (osc2WaveBox, osc2WaveLbl, p::kOsc2Wave, "OSC 2");
+    initKnob (oscMixKnob,       p::kOscMix,       "MIX",     "");
+    initKnob (osc2SemiKnob,     p::kOsc2Semi,     "OSC2 ST", " st", true);
+    initKnob (unisonVoicesKnob, p::kUnisonVoices, "UNISON",  " v");
+    initKnob (unisonDetuneKnob, p::kUnisonDetune, "DETUNE",  " ct");
+    initKnob (stereoSpreadKnob, p::kStereoSpread, "SPREAD",  "");
+    initKnob (subKnob,          p::kSubLevel,     "SUB",     "");
+    initKnob (noiseKnob,        p::kNoiseLevel,   "NOISE",   "");
+
+    initKnob (attackKnob,       p::kAmpAttack,    "ATTACK",  " s");
+    initKnob (decayKnob,        p::kAmpDecay,     "DECAY",   " s");
+    initKnob (sustainKnob,      p::kAmpSustain,   "SUSTAIN", "");
+    initKnob (releaseKnob,      p::kAmpRelease,   "RELEASE", " s");
+
+    // 02 / Filter
+    initKnob (cutoffKnob,       p::kFilterCutoff, "CUTOFF",  " Hz");
+    initKnob (resKnob,          p::kFilterRes,    "RESO",    "");
+    initKnob (driveKnob,        p::kFilterDrive,  "DRIVE",   "");
+    initKnob (filterEnvAmtKnob, p::kFilterEnvAmt, "ENV AMT", "", true);
+
+    // 03 / LFO
+    initSelector (lfoWaveBox,   lfoWaveLbl,   p::kLfoWave,   "WAVE");
+    initSelector (lfoTargetBox, lfoTargetLbl, p::kLfoTarget, "TARGET");
+    initKnob (lfoRateKnob,      p::kLfoRate,  "RATE",  " Hz");
+    initKnob (lfoDepthKnob,     p::kLfoDepth, "DEPTH", "");
+
+    // 04 / FX
+    initKnob (fxDistortKnob,       p::kFxDistort,       "DRIVE", "");
+    initKnob (fxChorusKnob,        p::kFxChorus,        "WIDTH", "");
+    initKnob (fxDelayTimeKnob,     p::kFxDelayTime,     "TIME",  " s");
+    initKnob (fxDelayFeedbackKnob, p::kFxDelayFeedback, "FDBK",  "");
+    initKnob (fxDelayMixKnob,      p::kFxDelayMix,      "MIX",   "");
+    initKnob (fxReverbSizeKnob,    p::kFxReverbSize,    "SIZE",  "");
+    initKnob (fxReverbMixKnob,     p::kFxReverbMix,     "MIX",   "");
+
+    // Crisp custom display formatting on key knobs.
+    auto percentFormatter = [] (double val)
+    {
+        return juce::String (static_cast<int> (std::lround (val * 100.0))) + "%";
+    };
+
+    for (auto* k : { &oscMixKnob, &stereoSpreadKnob, &subKnob, &noiseKnob, &sustainKnob,
+                     &resKnob, &driveKnob, &lfoDepthKnob, &fxDistortKnob, &fxChorusKnob,
+                     &fxDelayFeedbackKnob, &fxDelayMixKnob, &fxReverbSizeKnob, &fxReverbMixKnob,
+                     &masterKnob })
+    {
+        k->slider.textFromValueFunction = percentFormatter;
+        k->slider.updateText();
+    }
+
+    filterEnvAmtKnob.slider.textFromValueFunction = [] (double val)
+    {
+        const int pct = static_cast<int> (std::lround (val * 100.0));
+        return (pct > 0 ? "+" : "") + juce::String (pct) + "%";
+    };
+    filterEnvAmtKnob.slider.updateText();
+
+    cutoffKnob.slider.textFromValueFunction = [] (double val)
+    {
+        if (val >= 1000.0)
+            return juce::String (val / 1000.0, 2) + " kHz";
+        return juce::String (static_cast<int> (std::lround (val))) + " Hz";
+    };
+    cutoffKnob.slider.updateText();
+
+    unisonVoicesKnob.slider.textFromValueFunction = [] (double val)
+    {
+        return juce::String (static_cast<int> (std::lround (val))) + " v";
+    };
+    unisonVoicesKnob.slider.updateText();
+
+    osc2SemiKnob.slider.textFromValueFunction = [] (double val)
+    {
+        const int st = static_cast<int> (std::lround (val));
+        return (st > 0 ? "+" : "") + juce::String (st) + " st";
+    };
+    osc2SemiKnob.slider.updateText();
+
+    // 05 / Prompt Input
+    promptInput.setFont (sythesize::ui::makeMonoFont (11.0f));
+    promptInput.setMultiLine (false);
+    promptInput.setReturnKeyStartsNewLine (false);
+    promptInput.setScrollbarsShown (false);
+    promptInput.setIndents (10, 0);
+    promptInput.setTextToShowWhenEmpty (
+        "Describe sound: warmth, darkness, density, stereo width, drift, transients, space...",
+        pal::kTextMuted);
+    promptInput.setText (audioProcessor.getLastPromptText(), juce::dontSendNotification);
+    promptInput.onReturnKey = [this]() { triggerPromptGenerate(); };
+    addAndMakeVisible (promptInput);
+
+    generateButton.onClick = [this]() { triggerPromptGenerate(); };
+    addAndMakeVisible (generateButton);
+
+    promptStatusLabel.setFont (sythesize::ui::makeMonoFont (10.0f));
+    promptStatusLabel.setColour (juce::Label::textColourId, pal::kTextSecondary);
+    promptStatusLabel.setJustificationType (juce::Justification::centredLeft);
+    promptStatusLabel.setText ("> " + audioProcessor.getLastPromptSummary(), juce::dontSendNotification);
+    addAndMakeVisible (promptStatusLabel);
+
     setSize (kEditorWidth, kEditorHeight);
     setResizable (false, false);
+}
+
+SythesizeAudioProcessorEditor::~SythesizeAudioProcessorEditor()
+{
+    setLookAndFeel (nullptr);
+}
+
+void SythesizeAudioProcessorEditor::initKnob (KnobControl& knob,
+                                              const juce::String& paramId,
+                                              const juce::String& labelText,
+                                              const juce::String& suffix,
+                                              bool bipolar)
+{
+    knob.slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    knob.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 64, 14);
+    knob.slider.setTextValueSuffix (suffix);
+    knob.slider.setRotaryParameters (juce::MathConstants<float>::pi * 1.25f,
+                                     juce::MathConstants<float>::pi * 2.75f,
+                                     true);
+
+    if (bipolar)
+        knob.slider.getProperties().set ("bipolar", true);
+
+    if (auto* param = audioProcessor.getAPVTS().getParameter (paramId))
+        knob.slider.setDoubleClickReturnValue (true, param->convertFrom0to1 (param->getDefaultValue()));
+
+    addAndMakeVisible (knob.slider);
+
+    knob.caption.setText (labelText, juce::dontSendNotification);
+    knob.caption.setFont (sythesize::ui::makeMonoFont (9.0f, juce::Font::bold));
+    knob.caption.setColour (juce::Label::textColourId, pal::kTextSecondary);
+    knob.caption.setJustificationType (juce::Justification::centred);
+    addAndMakeVisible (knob.caption);
+
+    sliderAttachments.push_back (
+        std::make_unique<SliderAttachment> (audioProcessor.getAPVTS(), paramId, knob.slider));
+}
+
+void SythesizeAudioProcessorEditor::initSelector (juce::ComboBox& box,
+                                                  juce::Label& label,
+                                                  const juce::String& paramId,
+                                                  const juce::String& labelText)
+{
+    if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (audioProcessor.getAPVTS().getParameter (paramId)))
+        box.addItemList (choice->choices, 1);
+
+    box.setJustificationType (juce::Justification::centredLeft);
+    addAndMakeVisible (box);
+
+    label.setText (labelText, juce::dontSendNotification);
+    label.setFont (sythesize::ui::makeMonoFont (9.0f, juce::Font::bold));
+    label.setColour (juce::Label::textColourId, pal::kTextMuted);
+    label.setJustificationType (juce::Justification::centredLeft);
+    addAndMakeVisible (label);
+
+    comboAttachments.push_back (
+        std::make_unique<ComboBoxAttachment> (audioProcessor.getAPVTS(), paramId, box));
+}
+
+void SythesizeAudioProcessorEditor::placeKnob (KnobControl& knob, juce::Rectangle<int> cell, int textBoxH)
+{
+    auto area = cell.reduced (2, 2);
+    knob.caption.setBounds (area.removeFromTop (13));
+    knob.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, area.getWidth(), textBoxH);
+    knob.slider.setBounds (area);
+}
+
+void SythesizeAudioProcessorEditor::placeSelector (juce::ComboBox& box,
+                                                   juce::Label& label,
+                                                   juce::Rectangle<int> cell)
+{
+    auto area = cell;
+    label.setBounds (area.removeFromTop (12));
+    box.setBounds (area.removeFromTop (22));
+}
+
+void SythesizeAudioProcessorEditor::triggerPromptGenerate()
+{
+    const juce::String summary = audioProcessor.applyPromptPatch (promptInput.getText());
+    promptStatusLabel.setText ("> " + summary, juce::dontSendNotification);
+    promptInput.giveAwayKeyboardFocus();
 }
 
 void SythesizeAudioProcessorEditor::rebuildChassisTexture()
@@ -67,9 +226,8 @@ void SythesizeAudioProcessorEditor::rebuildChassisTexture()
     chassisTexture = juce::Image (juce::Image::ARGB, width, height, true);
     juce::Graphics tg (chassisTexture);
 
-    tg.fillAll (kChassisBg);
+    tg.fillAll (pal::kChassisBg);
 
-    // Deterministic faint horizontal grain to emulate brushed anodized aluminum.
     std::uint32_t rngState = 0x53595448u;
     auto nextFloat = [&rngState]() -> float
     {
@@ -81,15 +239,10 @@ void SythesizeAudioProcessorEditor::rebuildChassisTexture()
     {
         const float n = nextFloat();
         if (n > 0.5f)
-        {
-            const float alpha = 0.004f + (n - 0.5f) * 0.022f;
-            tg.setColour (juce::Colours::white.withAlpha (alpha));
-        }
+            tg.setColour (juce::Colours::white.withAlpha (0.004f + (n - 0.5f) * 0.020f));
         else
-        {
-            const float alpha = 0.010f + (0.5f - n) * 0.036f;
-            tg.setColour (juce::Colours::black.withAlpha (alpha));
-        }
+            tg.setColour (juce::Colours::black.withAlpha (0.010f + (0.5f - n) * 0.032f));
+
         tg.drawHorizontalLine (y, 0.0f, static_cast<float> (width));
     }
 }
@@ -97,6 +250,136 @@ void SythesizeAudioProcessorEditor::rebuildChassisTexture()
 void SythesizeAudioProcessorEditor::resized()
 {
     rebuildChassisTexture();
+
+    auto area = getLocalBounds();
+    headerRect = area.removeFromTop (kHeaderHeight);
+    footerRect = area.removeFromBottom (kFooterHeight);
+
+    // Header master knob (compact right side before MIDI badge).
+    auto headerInner = headerRect.reduced (34, 4);
+    headerInner.removeFromRight (114); // Space reserved for MIDI READY badge drawn in paint().
+    headerInner.removeFromRight (12);
+    placeKnob (masterKnob, headerInner.removeFromRight (66), 12);
+
+    // Content grid.
+    auto content = area.reduced (kOuterPad, 14);
+
+    auto row1 = content.removeFromTop (232);
+    content.removeFromTop (kGutter);
+    auto row2 = content.removeFromTop (152);
+    content.removeFromTop (kGutter);
+    const auto row3 = content;
+
+    // Row 1: 01 Oscillator (576) | 02 Filter (224) | 03 LFO (184)
+    oscPanelRect = row1.removeFromLeft (576);
+    row1.removeFromLeft (kGutter);
+    filterPanelRect = row1.removeFromLeft (224);
+    row1.removeFromLeft (kGutter);
+    lfoPanelRect = row1;
+
+    // Layout 01 / OSCILLATOR
+    {
+        auto body = oscPanelRect.withTrimmedTop (kBayHeaderH).reduced (10, 8);
+        auto topStrip = body.removeFromTop (38);
+        const int selW = 112;
+        placeSelector (osc1WaveBox, osc1WaveLbl, topStrip.removeFromLeft (selW));
+        topStrip.removeFromLeft (10);
+        placeSelector (osc2WaveBox, osc2WaveLbl, topStrip.removeFromLeft (selW));
+        topStrip.removeFromLeft (16);
+
+        // Put Mix, OSC2 ST, Unison, Detune, Spread cleanly beside/below.
+        auto upperRow = body.removeFromTop (76);
+        body.removeFromTop (4);
+        auto lowerRow = body;
+
+        const int w5 = upperRow.getWidth() / 5;
+        placeKnob (oscMixKnob,       upperRow.removeFromLeft (w5));
+        placeKnob (osc2SemiKnob,     upperRow.removeFromLeft (w5));
+        placeKnob (unisonVoicesKnob, upperRow.removeFromLeft (w5));
+        placeKnob (unisonDetuneKnob, upperRow.removeFromLeft (w5));
+        placeKnob (stereoSpreadKnob, upperRow);
+
+        // Lower row: SUB, NOISE | divider | ATTACK, DECAY, SUSTAIN, RELEASE
+        const int w6 = (lowerRow.getWidth() - 14) / 6;
+        placeKnob (subKnob,   lowerRow.removeFromLeft (w6));
+        placeKnob (noiseKnob, lowerRow.removeFromLeft (w6));
+
+        auto divCol = lowerRow.removeFromLeft (14);
+        oscEnvDivider = juce::Rectangle<int> (divCol.getCentreX(), divCol.getY() + 6, 1, divCol.getHeight() - 12);
+
+        placeKnob (attackKnob,  lowerRow.removeFromLeft (w6));
+        placeKnob (decayKnob,   lowerRow.removeFromLeft (w6));
+        placeKnob (sustainKnob, lowerRow.removeFromLeft (w6));
+        placeKnob (releaseKnob, lowerRow);
+    }
+
+    // Layout 02 / FILTER (2 x 2 grid)
+    {
+        auto body = filterPanelRect.withTrimmedTop (kBayHeaderH).reduced (10, 12);
+        const int rowH = body.getHeight() / 2;
+        auto topR = body.removeFromTop (rowH);
+        auto botR = body;
+
+        const int cw = topR.getWidth() / 2;
+        placeKnob (cutoffKnob,       topR.removeFromLeft (cw));
+        placeKnob (resKnob,          topR);
+        placeKnob (driveKnob,        botR.removeFromLeft (cw));
+        placeKnob (filterEnvAmtKnob, botR);
+    }
+
+    // Layout 03 / LFO
+    {
+        auto body = lfoPanelRect.withTrimmedTop (kBayHeaderH).reduced (10, 10);
+        placeSelector (lfoWaveBox,   lfoWaveLbl,   body.removeFromTop (38));
+        body.removeFromTop (6);
+        placeSelector (lfoTargetBox, lfoTargetLbl, body.removeFromTop (38));
+        body.removeFromTop (8);
+
+        const int cw = body.getWidth() / 2;
+        placeKnob (lfoRateKnob,  body.removeFromLeft (cw));
+        placeKnob (lfoDepthKnob, body);
+    }
+
+    // Row 2: 04 / FX
+    fxPanelRect = row2;
+    fxDividerXs.clear();
+    {
+        auto body = fxPanelRect.withTrimmedTop (kBayHeaderH).reduced (10, 22);
+        const int unitW = body.getWidth() / 7;
+
+        auto distArea   = body.removeFromLeft (unitW);
+        fxDividerXs.push_back (body.getX());
+        auto chorusArea = body.removeFromLeft (unitW);
+        fxDividerXs.push_back (body.getX());
+        auto delayArea  = body.removeFromLeft (unitW * 3);
+        fxDividerXs.push_back (body.getX());
+        auto revArea    = body;
+
+        placeKnob (fxDistortKnob, distArea.reduced (6, 0));
+        placeKnob (fxChorusKnob,  chorusArea.reduced (6, 0));
+
+        const int dw = delayArea.getWidth() / 3;
+        placeKnob (fxDelayTimeKnob,     delayArea.removeFromLeft (dw).reduced (4, 0));
+        placeKnob (fxDelayFeedbackKnob, delayArea.removeFromLeft (dw).reduced (4, 0));
+        placeKnob (fxDelayMixKnob,      delayArea.reduced (4, 0));
+
+        const int rw = revArea.getWidth() / 2;
+        placeKnob (fxReverbSizeKnob, revArea.removeFromLeft (rw).reduced (4, 0));
+        placeKnob (fxReverbMixKnob,  revArea.reduced (4, 0));
+    }
+
+    // Row 3: 05 / PROMPT INPUT
+    promptPanelRect = row3;
+    {
+        auto body = promptPanelRect.withTrimmedTop (kBayHeaderH).reduced (12, 10);
+        auto inputRow = body.removeFromTop (34);
+        generateButton.setBounds (inputRow.removeFromRight (128));
+        inputRow.removeFromRight (8);
+        promptInput.setBounds (inputRow);
+
+        body.removeFromTop (8);
+        promptStatusLabel.setBounds (body.reduced (8, 0));
+    }
 }
 
 void SythesizeAudioProcessorEditor::paint (juce::Graphics& g)
@@ -104,130 +387,142 @@ void SythesizeAudioProcessorEditor::paint (juce::Graphics& g)
     if (chassisTexture.isValid())
         g.drawImageAt (chassisTexture, 0, 0);
     else
-        g.fillAll (kChassisBg);
+        g.fillAll (pal::kChassisBg);
 
-    auto area = getLocalBounds();
+    drawHeader (g, headerRect);
+    drawFooter (g, footerRect);
 
-    const auto headerBounds = area.removeFromTop (kHeaderHeight);
-    const auto footerBounds = area.removeFromBottom (kFooterHeight);
+    drawModuleFrame (g, oscPanelRect,    "01 / OSCILLATOR  +  AMP ADSR", "DUAL LAYER", true);
+    drawModuleFrame (g, filterPanelRect, "02 / FILTER",                  "SVF 12DB LP", false);
+    drawModuleFrame (g, lfoPanelRect,    "03 / LFO",                     "MODULATOR", false);
+    drawModuleFrame (g, fxPanelRect,     "04 / FX RACK",                 "STEREO BUS", false);
+    drawModuleFrame (g, promptPanelRect, "05 / PROMPT INPUT",            "SONIC PARSER", true);
 
-    drawHeader (g, headerBounds);
-    drawFooter (g, footerBounds);
+    // Subtle sub-label in 01 / Oscillator top-right.
+    g.setColour (pal::kTextMuted);
+    g.setFont (sythesize::ui::makeMonoFont (9.0f));
+    g.drawText ("POLYBLEP DUAL OSC // UP TO 4x UNISON // SUB + AIR NOISE",
+                oscPanelRect.withTrimmedTop (kBayHeaderH + 16).withHeight (16).withTrimmedLeft (258).withTrimmedRight (12),
+                juce::Justification::centredRight,
+                false);
 
-    // Main modular rack grid.
-    auto content = area.reduced (kOuterPad, 16);
+    // Divider between SUB/NOISE and ADSR.
+    if (! oscEnvDivider.isEmpty())
+    {
+        g.setColour (pal::kBorderInner);
+        g.fillRect (oscEnvDivider);
+    }
 
-    const int row1Height = 196;
-    const int row2Height = 128;
+    // Sub-group labels & vertical rules in 04 / FX.
+    if (fxDividerXs.size() == 3)
+    {
+        const int yTop = fxPanelRect.getY() + kBayHeaderH + 6;
+        const int yBot = fxPanelRect.getBottom() - 8;
+        const int labelY = fxPanelRect.getY() + kBayHeaderH + 4;
 
-    auto row1 = content.removeFromTop (row1Height);
-    content.removeFromTop (kGutter);
-    auto row2 = content.removeFromTop (row2Height);
-    content.removeFromTop (kGutter);
-    const auto row3 = content;
+        g.setColour (pal::kBorderInner);
+        for (int dx : fxDividerXs)
+            g.drawVerticalLine (dx, static_cast<float> (yTop), static_cast<float> (yBot));
 
-    // Row 1: 01 Oscillator | 02 Filter | 03 LFO
-    const int colWidth3 = (row1.getWidth() - (kGutter * 2)) / 3;
-    const auto oscBounds = row1.removeFromLeft (colWidth3);
-    row1.removeFromLeft (kGutter);
-    const auto filterBounds = row1.removeFromLeft (colWidth3);
-    row1.removeFromLeft (kGutter);
-    const auto lfoBounds = row1;
+        g.setColour (pal::kTextMuted);
+        g.setFont (sythesize::ui::makeMonoFont (9.0f, juce::Font::bold));
 
-    drawOscillatorBay (g, oscBounds);
-    drawReservedBay (g, filterBounds, "02 / FILTER");
-    drawReservedBay (g, lfoBounds,    "03 / LFO");
+        const int x0 = fxPanelRect.getX() + 10;
+        const int x3 = fxPanelRect.getRight() - 10;
+        g.drawText ("DISTORT",      juce::Rectangle<int> (x0, labelY, fxDividerXs[0] - x0, 14), juce::Justification::centred, false);
+        g.drawText ("CHORUS",       juce::Rectangle<int> (fxDividerXs[0], labelY, fxDividerXs[1] - fxDividerXs[0], 14), juce::Justification::centred, false);
+        g.drawText ("STEREO DELAY", juce::Rectangle<int> (fxDividerXs[1], labelY, fxDividerXs[2] - fxDividerXs[1], 14), juce::Justification::centred, false);
+        g.drawText ("REVERB",       juce::Rectangle<int> (fxDividerXs[2], labelY, x3 - fxDividerXs[2], 14), juce::Justification::centred, false);
+    }
 
-    // Row 2: 04 FX | Engine Spec (read-only telemetry)
-    const int fxWidth = static_cast<int> (static_cast<float> (row2.getWidth() - kGutter) * 0.56f);
-    const auto fxBounds   = row2.removeFromLeft (fxWidth);
-    row2.removeFromLeft (kGutter);
-    const auto specBounds = row2;
+    // Recessed status telemetry strip in 05 / PROMPT INPUT.
+    const auto statusBg = promptStatusLabel.getBounds().expanded (8, 0);
+    g.setColour (pal::kRecessedBg);
+    g.fillRect (statusBg);
+    g.setColour (pal::kBorderInner);
+    g.drawRect (statusBg, 1);
 
-    drawReservedBay (g, fxBounds, "04 / FX");
-    drawEngineSpecBay (g, specBounds);
-
-    // Row 3: 05 Prompt Input (reserved isolated module shell)
-    drawPromptShell (g, row3);
-
-    // Crisp outer chassis 1px frame.
-    g.setColour (kBorderOuter);
+    // Crisp outer chassis border.
+    g.setColour (pal::kBorderOuter);
     g.drawRect (getLocalBounds(), 1);
 }
 
 void SythesizeAudioProcessorEditor::drawHeader (juce::Graphics& g, juce::Rectangle<int> bounds) const
 {
-    g.setColour (kHeaderBg);
+    g.setColour (pal::kHeaderBg);
     g.fillRect (bounds);
 
-    g.setColour (kTopEdgeLight);
+    g.setColour (pal::kTopEdgeLight);
     g.drawHorizontalLine (bounds.getY() + 1, 1.0f, static_cast<float> (bounds.getRight() - 1));
 
-    g.setColour (kBorderOuter);
+    g.setColour (pal::kBorderOuter);
     g.drawHorizontalLine (bounds.getBottom() - 1, 0.0f, static_cast<float> (bounds.getRight()));
 
-    // Subtle machined rack fasteners.
     drawFastener (g, static_cast<float> (bounds.getX() + 12), static_cast<float> (bounds.getCentreY()));
     drawFastener (g, static_cast<float> (bounds.getRight() - 12), static_cast<float> (bounds.getCentreY()));
 
-    auto inner = bounds.reduced (34, 14);
+    auto inner = bounds.reduced (34, 12);
+    auto titleBlock = inner.removeFromLeft (480);
 
-    auto titleBlock = inner.removeFromLeft (460);
-    g.setColour (kTextPrimary);
-    g.setFont (makeSansFont (24.0f, juce::Font::bold));
+    g.setColour (pal::kTextPrimary);
+    g.setFont (sythesize::ui::makeSansFont (23.0f, juce::Font::bold));
     g.drawText ("S Y T H E S I Z E",
-                titleBlock.removeFromTop (28),
+                titleBlock.removeFromTop (26),
                 juce::Justification::centredLeft,
                 false);
 
-    g.setColour (kTextMuted);
-    g.setFont (makeMonoFont (10.5f));
-    g.drawText ("SHESHWAR  //  REV 0.1  //  POLYPHONIC VST3 INSTRUMENT",
+    g.setColour (pal::kTextMuted);
+    g.setFont (sythesize::ui::makeMonoFont (10.0f));
+    g.drawText ("SHESHWAR  //  REV 0.2  //  8-VOICE ANALOG-MODELED VST3",
                 titleBlock,
                 juce::Justification::bottomLeft,
                 false);
 
-    // Minimal monochrome status indicator (flat, sharp corners).
-    auto badge = inner.removeFromRight (126).withSizeKeepingCentre (126, 26);
-    g.setColour (kRecessedBg);
+    // MIDI READY flat monochrome status badge.
+    const auto badge = inner.removeFromRight (114).withSizeKeepingCentre (114, 24);
+    g.setColour (pal::kRecessedBg);
     g.fillRect (badge);
-    g.setColour (kBorderOuter);
+    g.setColour (pal::kBorderOuter);
     g.drawRect (badge, 1);
 
-    const auto led = badge.withSizeKeepingCentre (badge.getWidth(), 6).removeFromLeft (18).removeFromRight (6);
-    g.setColour (kLedActive);
+    const auto led = badge.withSizeKeepingCentre (badge.getWidth(), 6).removeFromLeft (16).removeFromRight (6);
+    g.setColour (pal::kArcActive);
     g.fillRect (led);
 
-    g.setColour (kTextSecondary);
-    g.setFont (makeMonoFont (10.5f));
+    g.setColour (pal::kTextSecondary);
+    g.setFont (sythesize::ui::makeMonoFont (9.5f, juce::Font::bold));
     g.drawText ("MIDI READY",
-                badge.withTrimmedLeft (26).withTrimmedRight (6),
+                badge.withTrimmedLeft (24).withTrimmedRight (4),
                 juce::Justification::centredLeft,
                 false);
 }
 
 void SythesizeAudioProcessorEditor::drawFooter (juce::Graphics& g, juce::Rectangle<int> bounds) const
 {
-    g.setColour (kHeaderBg);
+    g.setColour (pal::kHeaderBg);
     g.fillRect (bounds);
 
-    g.setColour (kBorderOuter);
+    g.setColour (pal::kBorderOuter);
     g.drawHorizontalLine (bounds.getY(), 0.0f, static_cast<float> (bounds.getRight()));
 
     auto inner = bounds.reduced (kOuterPad, 0);
-    g.setFont (makeMonoFont (10.0f));
+    g.setFont (sythesize::ui::makeMonoFont (9.5f));
 
-    g.setColour (kTextMuted);
+    g.setColour (pal::kTextMuted);
     g.drawText ("SHESHWAR AUDIO", inner, juce::Justification::centredLeft, false);
 
-    g.setColour (kTextSecondary);
-    g.drawText ("SIGNAL PATH:  MIDI  >  SINE [8V]  >  ADSR  >  STEREO OUT",
+    g.setColour (pal::kTextSecondary);
+    g.drawText ("SIGNAL: MIDI > DUAL OSC [UNISON] + SUB/NOISE > SVF LPF > DIST > CHORUS > DELAY > REVERB",
                 inner,
                 juce::Justification::centred,
                 false);
 
-    g.setColour (kTextMuted);
-    g.drawText ("VST3  //  X64", inner, juce::Justification::centredRight, false);
+    g.setColour (pal::kTextMuted);
+    const double sr = audioProcessor.getActiveSampleRate();
+    const juce::String rightText = sr > 0.0
+        ? (juce::String (static_cast<int> (std::lround (sr))) + " HZ // VST3")
+        : "VST3 // X64";
+    g.drawText (rightText, inner, juce::Justification::centredRight, false);
 }
 
 void SythesizeAudioProcessorEditor::drawModuleFrame (juce::Graphics& g,
@@ -236,212 +531,59 @@ void SythesizeAudioProcessorEditor::drawModuleFrame (juce::Graphics& g,
                                                      const juce::String& badgeText,
                                                      bool badgeHighlighted) const
 {
-    g.setColour (kPanelBg);
+    g.setColour (pal::kPanelBg);
     g.fillRect (bounds);
 
-    auto header = bounds.withHeight (kBayHeaderH);
-    g.setColour (kPanelHeaderBg);
+    const auto header = bounds.withHeight (kBayHeaderH);
+    g.setColour (pal::kPanelHeaderBg);
     g.fillRect (header);
 
-    g.setColour (kTopEdgeLight);
+    g.setColour (pal::kTopEdgeLight);
     g.drawHorizontalLine (bounds.getY() + 1,
                           static_cast<float> (bounds.getX() + 1),
                           static_cast<float> (bounds.getRight() - 1));
 
-    g.setColour (kBorderInner);
+    g.setColour (pal::kBorderInner);
     g.drawHorizontalLine (header.getBottom() - 1,
                           static_cast<float> (bounds.getX()),
                           static_cast<float> (bounds.getRight()));
 
-    g.setColour (kBorderOuter);
+    g.setColour (pal::kBorderOuter);
     g.drawRect (bounds, 1);
 
-    g.setColour (kBottomEdgeDark);
+    g.setColour (pal::kBottomEdgeDark);
     g.drawHorizontalLine (bounds.getBottom(),
                           static_cast<float> (bounds.getX() + 1),
                           static_cast<float> (bounds.getRight() - 1));
 
     auto headerInner = header.reduced (10, 0);
-    g.setColour (kTextPrimary);
-    g.setFont (makeMonoFont (11.0f, juce::Font::bold));
+    const int badgeWidth = 86;
+
+    g.setColour (pal::kTextPrimary);
+    g.setFont (sythesize::ui::makeMonoFont (10.5f, juce::Font::bold));
     g.drawText (indexAndTitle,
-                headerInner.withTrimmedRight (96),
+                headerInner.withTrimmedRight (badgeWidth + 6),
                 juce::Justification::centredLeft,
                 false);
 
-    const int badgeWidth = badgeHighlighted ? 88 : 74;
     const auto badgeRect = headerInner.removeFromRight (badgeWidth).withSizeKeepingCentre (badgeWidth, 16);
-
-    g.setColour (badgeHighlighted ? kTextPrimary : kRecessedBg);
+    g.setColour (badgeHighlighted ? pal::kTextPrimary : pal::kRecessedBg);
     g.fillRect (badgeRect);
-
-    g.setColour (badgeHighlighted ? kTextPrimary : kBorderOuter);
+    g.setColour (badgeHighlighted ? pal::kTextPrimary : pal::kBorderOuter);
     g.drawRect (badgeRect, 1);
 
-    g.setColour (badgeHighlighted ? kChassisBg : kTextMuted);
-    g.setFont (makeMonoFont (9.0f, juce::Font::bold));
+    g.setColour (badgeHighlighted ? pal::kChassisBg : pal::kTextMuted);
+    g.setFont (sythesize::ui::makeMonoFont (8.5f, juce::Font::bold));
     g.drawText (badgeText, badgeRect, juce::Justification::centred, false);
-}
-
-void SythesizeAudioProcessorEditor::drawOscillatorBay (juce::Graphics& g,
-                                                       juce::Rectangle<int> bounds) const
-{
-    drawModuleFrame (g, bounds, "01 / OSCILLATOR", "SINE ACTIVE", true);
-
-    auto body = bounds.withTrimmedTop (kBayHeaderH).reduced (14, 14);
-
-    // Static reference schematic of the active sine waveform core.
-    auto scope = body.removeFromTop (96);
-    g.setColour (kRecessedBg);
-    g.fillRect (scope);
-    g.setColour (kBorderInner);
-    g.drawRect (scope, 1);
-
-    const float midY = static_cast<float> (scope.getCentreY());
-    const float leftX = static_cast<float> (scope.getX() + 12);
-    const float rightX = static_cast<float> (scope.getRight() - 12);
-    const float scopeW = rightX - leftX;
-    const float amp = static_cast<float> (scope.getHeight()) * 0.32f;
-
-    // Hairline center and quarter grid.
-    g.setColour (juce::Colour (0xff1d2025));
-    g.drawHorizontalLine (scope.getCentreY(), static_cast<float> (scope.getX() + 1), static_cast<float> (scope.getRight() - 1));
-    g.drawVerticalLine (scope.getCentreX(), static_cast<float> (scope.getY() + 1), static_cast<float> (scope.getBottom() - 1));
-
-    juce::Path sinePath;
-    constexpr int kSegments = 96;
-    for (int i = 0; i <= kSegments; ++i)
-    {
-        const float t = static_cast<float> (i) / static_cast<float> (kSegments);
-        const float x = leftX + t * scopeW;
-        const float y = midY - std::sin (t * juce::MathConstants<float>::twoPi * 2.0f) * amp;
-
-        if (i == 0)
-            sinePath.startNewSubPath (x, y);
-        else
-            sinePath.lineTo (x, y);
-    }
-
-    g.setColour (kSignalStroke);
-    g.strokePath (sinePath, juce::PathStrokeType (1.4f));
-
-    body.removeFromTop (12);
-    g.setFont (makeMonoFont (10.5f));
-
-    g.setColour (kTextSecondary);
-    g.drawText ("CORE: PURE SINE WAVE", body.removeFromTop (16), juce::Justification::centredLeft, false);
-    g.setColour (kTextMuted);
-    g.drawText ("CONTROLS: PENDING MILESTONE", body.removeFromTop (16), juce::Justification::centredLeft, false);
-}
-
-void SythesizeAudioProcessorEditor::drawReservedBay (juce::Graphics& g,
-                                                     juce::Rectangle<int> bounds,
-                                                     const juce::String& indexAndTitle) const
-{
-    drawModuleFrame (g, bounds, indexAndTitle, "RESERVED", false);
-
-    auto body = bounds.withTrimmedTop (kBayHeaderH).reduced (14, 14);
-    g.setColour (kRecessedBg);
-    g.fillRect (body);
-    g.setColour (kBorderInner);
-    g.drawRect (body, 1);
-
-    // Subtle corner alignment ticks inside reserved bay.
-    const int tick = 6;
-    g.setColour (kBorderOuter);
-    g.drawHorizontalLine (body.getY() + 6, static_cast<float> (body.getX() + 6), static_cast<float> (body.getX() + 6 + tick));
-    g.drawVerticalLine   (body.getX() + 6, static_cast<float> (body.getY() + 6), static_cast<float> (body.getY() + 6 + tick));
-    g.drawHorizontalLine (body.getBottom() - 7, static_cast<float> (body.getRight() - 6 - tick), static_cast<float> (body.getRight() - 6));
-    g.drawVerticalLine   (body.getRight() - 7, static_cast<float> (body.getBottom() - 6 - tick), static_cast<float> (body.getBottom() - 6));
-
-    auto labelBlock = body.withSizeKeepingCentre (body.getWidth() - 20, 34);
-    g.setFont (makeMonoFont (11.0f));
-    g.setColour (kTextSecondary);
-    g.drawText ("SLOT RESERVED", labelBlock.removeFromTop (18), juce::Justification::centred, false);
-
-    g.setFont (makeMonoFont (9.5f));
-    g.setColour (kTextMuted);
-    g.drawText ("NO PARAMETERS BOUND", labelBlock, juce::Justification::centred, false);
-}
-
-void SythesizeAudioProcessorEditor::drawEngineSpecBay (juce::Graphics& g,
-                                                       juce::Rectangle<int> bounds) const
-{
-    drawModuleFrame (g, bounds, "ENGINE / SPEC", "READ-ONLY", false);
-
-    auto body = bounds.withTrimmedTop (kBayHeaderH).reduced (12, 10);
-
-    const auto env = audioProcessor.getDefaultEnvelopeReadout();
-    const double sr = audioProcessor.getActiveSampleRate();
-
-    const juce::String sampleRateStr = sr > 0.0
-        ? juce::String (static_cast<int> (std::lround (sr))) + " HZ"
-        : "AWAITING HOST";
-
-    const juce::String envStr = juce::String (static_cast<int> (std::lround (env.attackSeconds * 1000.0f)))
-        + " / " + juce::String (static_cast<int> (std::lround (env.decaySeconds * 1000.0f)))
-        + " / " + juce::String (static_cast<int> (std::lround (env.sustainLevel * 100.0f))) + "%"
-        + " / " + juce::String (static_cast<int> (std::lround (env.releaseSeconds * 1000.0f))) + " MS";
-
-    const std::pair<juce::String, juce::String> rows[] = {
-        { "POLYPHONY",   juce::String (audioProcessor.getVoiceCount()) + " VOICES" },
-        { "ENVELOPE",    envStr },
-        { "SAMPLE RATE", sampleRateStr },
-        { "AUDIO PATH",  "RT-SAFE / 0 ALLOC" }
-    };
-
-    const int rowHeight = body.getHeight() / 4;
-    g.setFont (makeMonoFont (10.5f));
-
-    for (int i = 0; i < 4; ++i)
-    {
-        auto row = body.removeFromTop (rowHeight);
-        if (i > 0)
-        {
-            g.setColour (kBorderInner);
-            g.drawHorizontalLine (row.getY(),
-                                  static_cast<float> (row.getX()),
-                                  static_cast<float> (row.getRight()));
-        }
-
-        g.setColour (kTextMuted);
-        g.drawText (rows[i].first, row.withTrimmedRight (150), juce::Justification::centredLeft, false);
-
-        g.setColour (kTextPrimary);
-        g.drawText (rows[i].second, row.withTrimmedLeft (100), juce::Justification::centredRight, false);
-    }
-}
-
-void SythesizeAudioProcessorEditor::drawPromptShell (juce::Graphics& g,
-                                                     juce::Rectangle<int> bounds) const
-{
-    drawModuleFrame (g, bounds, "05 / PROMPT INPUT", "ISOLATED", false);
-
-    auto well = bounds.withTrimmedTop (kBayHeaderH).reduced (14, 10);
-    g.setColour (kRecessedBg);
-    g.fillRect (well);
-    g.setColour (kBorderInner);
-    g.drawRect (well, 1);
-
-    auto textArea = well.reduced (12, 0);
-    g.setColour (kTextSecondary);
-    g.setFont (makeMonoFont (11.0f));
-    g.drawText (">", textArea.removeFromLeft (18), juce::Justification::centredLeft, false);
-
-    g.setColour (kTextMuted);
-    g.drawText ("PROMPT-TO-PARAMETER MODULE SLOT  —  ISOLATED FROM DSP ENGINE  (NOT ACTIVE IN THIS BUILD)",
-                textArea,
-                juce::Justification::centredLeft,
-                false);
 }
 
 void SythesizeAudioProcessorEditor::drawFastener (juce::Graphics& g, float cx, float cy) const
 {
     constexpr float r = 4.0f;
-    g.setColour (kRecessedBg);
+    g.setColour (pal::kRecessedBg);
     g.fillEllipse (cx - r, cy - r, r * 2.0f, r * 2.0f);
 
-    g.setColour (kBorderOuter);
+    g.setColour (pal::kBorderOuter);
     g.drawEllipse (cx - r, cy - r, r * 2.0f, r * 2.0f, 1.0f);
 
     g.drawLine (cx - 2.2f, cy, cx + 2.2f, cy, 1.0f);

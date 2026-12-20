@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(SYTHESIZE VERSION 0.1.0 LANGUAGES C CXX)
+project(SYTHESIZE VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,7 +23,7 @@ juce_add_plugin(SYTHESIZE
     NEEDS_MIDI_INPUT            TRUE
     NEEDS_MIDI_OUTPUT           FALSE
     IS_MIDI_EFFECT              FALSE
-    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD     FALSE
     PLUGIN_MANUFACTURER_CODE    Shsh
     PLUGIN_CODE                 Syth
@@ -33,10 +33,17 @@ juce_add_plugin(SYTHESIZE
 
 target_sources(SYTHESIZE
     PRIVATE
-        Source/DSP/SineVoice.h
-        Source/DSP/SineVoice.cpp
+        Source/Parameters.h
+        Source/Parameters.cpp
+        Source/PromptInterpreter.h
+        Source/PromptInterpreter.cpp
+        Source/DSP/SynthParams.h
+        Source/DSP/SynthVoice.h
+        Source/DSP/SynthVoice.cpp
         Source/DSP/SynthEngine.h
         Source/DSP/SynthEngine.cpp
+        Source/UI/HardwareLookAndFeel.h
+        Source/UI/HardwareLookAndFeel.cpp
         Source/PluginProcessor.h
         Source/PluginProcessor.cpp
         Source/PluginEditor.h
@@ -48,6 +55,10 @@ target_include_directories(SYTHESIZE
         "${CMAKE_CURRENT_SOURCE_DIR}/Source"
 )
 
+if(MSVC)
+    target_compile_options(SYTHESIZE PRIVATE /utf-8)
+endif()
+
 target_compile_definitions(SYTHESIZE
     PUBLIC
         JUCE_WEB_BROWSER=0
@@ -58,6 +69,7 @@ target_compile_definitions(SYTHESIZE
 target_link_libraries(SYTHESIZE
     PRIVATE
         juce::juce_audio_processors
+        juce::juce_dsp
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags
