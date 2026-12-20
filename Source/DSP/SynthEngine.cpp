@@ -233,7 +233,7 @@ void SynthEngine::processFxChain (juce::AudioBuffer<float>& buffer) noexcept
     const float revSize = juce::jlimit (0.0f, 1.0f, activeParams.fxReverbSize);
     if (revMix > 0.001f)
     {
-        juce::dsp::Reverb::Parameters revParams;
+        juce::Reverb::Parameters revParams;
         revParams.roomSize   = 0.15f + revSize * 0.80f;
         revParams.damping    = 0.30f + (1.0f - revSize) * 0.35f;
         revParams.width      = 1.0f;

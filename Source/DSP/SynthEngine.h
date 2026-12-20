@@ -50,7 +50,7 @@ private:
 
     // Global FX state
     juce::dsp::Chorus<float> chorus;
-    juce::dsp::Reverb        reverb;
+    juce::Reverb             reverb;
 
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delayL { 96000 };
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delayR { 96000 };
